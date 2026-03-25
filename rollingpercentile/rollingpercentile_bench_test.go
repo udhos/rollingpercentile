@@ -1,7 +1,6 @@
 package rollingpercentile
 
 import (
-	"context"
 	"math/rand"
 	"testing"
 	"time"
@@ -22,8 +21,7 @@ ok  	github.com/udhos/rollingpercentile/rollingpercentile	2.095s
 
 // go test -bench=. -benchmem ./...
 func BenchmarkRollingPercentile_Record(b *testing.B) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := b.Context()
 
 	opts := Options{
 		TotalWindow:          5 * time.Minute,
@@ -44,8 +42,7 @@ func BenchmarkRollingPercentile_Record(b *testing.B) {
 
 // go test -bench=. -benchmem ./...
 func BenchmarkRollingPercentile_Get(b *testing.B) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := b.Context()
 
 	rp := NewRollingPercentile(ctx, Options{})
 	rp.Record(100)

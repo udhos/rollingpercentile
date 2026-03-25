@@ -176,3 +176,53 @@ func TestTimeBasedEviction(t *testing.T) {
 		t.Errorf("FAIL: Spike 500ms should have timed out, but Get() returned %d", rp.Get())
 	}
 }
+
+// TestActiveEviction verifies that the background ticker clears old spikes
+// even when no new Records are coming in (Active vs. Passive rotation).
+func TestActiveEviction(t *testing.T) {
+	ctx := t.Context()
+
+	opts := Options{
+		TotalWindow:          100 * time.Millisecond,
+		Percentile:           99.0,
+		MaxLatencyMs:         1000,
+		CacheRefreshInterval: 10 * time.Millisecond,
+	}
+	rp := NewRollingPercentile(ctx, opts)
+
+	// 1. Record a spike and wait for cache update
+	rp.Record(500)
+	time.Sleep(20 * time.Millisecond)
+	if rp.Get() < 500 {
+		t.Fatalf("Expected spike to be cached, got %d", rp.Get())
+	}
+
+	// 2. Stop recording and wait for the window to expire
+	// With the fix, the maintain() goroutine will call updateCache(),
+	// which triggers advanceWindow() to clear the 500ms value.
+	time.Sleep(150 * time.Millisecond)
+
+	if val := rp.Get(); val >= 500 {
+		t.Errorf("Spike persisted for %dms; active eviction failed", val)
+	}
+}
+
+// TestHdrBoundaries ensures we don't crash HdrHistogram with 0 or overflow
+func TestHdrBoundaries(t *testing.T) {
+	ctx := t.Context()
+
+	maxLat := int64(100)
+	rp := NewRollingPercentile(ctx, Options{MaxLatencyMs: maxLat})
+
+	// HdrHistogram panics on 0, but our Record clamps to 1
+	rp.Record(0)
+	rp.Record(-10)
+	rp.Record(maxLat + 100)
+
+	rp.updateCache()
+	val := rp.Get()
+
+	if val < 1 || val > maxLat {
+		t.Errorf("Clamping failed: got %d, expected range [1, %d]", val, maxLat)
+	}
+}

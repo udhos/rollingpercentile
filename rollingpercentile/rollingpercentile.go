@@ -109,7 +109,7 @@ func (rp *RollingPercentile) advanceWindow() {
 	// If it's been a long time, we might need to reset ALL buckets
 	ticks := min(int(elapsed/rp.interval), subWindowCount)
 
-	for i := 0; i < ticks; i++ {
+	for range ticks {
 		rp.currentIndex = (rp.currentIndex + 1) % subWindowCount
 		rp.subWindows[rp.currentIndex].Reset()
 	}
